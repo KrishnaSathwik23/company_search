@@ -41,7 +41,7 @@ npm run preview
 | 161+ characters | Request to shorten search |
 
 ## Tests
-`npm test` runs 12 Node tests, including checks of all 600 exact CINs and all current full names, every populated former name, filters, near twins, typos and invalid input.
+`npm test` runs 16 Node tests, including checks of all 600 exact CINs and all current full names, every populated former name, filters, near twins, typos and invalid input.
 
 Optional browser checks: install Chromium with `npx playwright install chromium`, start `npm run preview -- --host 127.0.0.1 --port 4173` in one terminal, then in another run `node tests/browser.mjs`. Optionally set CHROMIUM_PATH if using a system browser. Browser checks are provided but could not be completed in the development shell because its Chromium binary was missing. Screenshots go to the parent directory.
 
@@ -56,3 +56,13 @@ Optional browser checks: install Chromium with `npx playwright install chromium`
 - Check the deployed URL and public GitHub repository.
 - Record the screen + camera walkthrough in your own words (about 5 minutes; maximum 10).
 - Submit the live link, repository, AI chats and video using the assignment form.
+
+## Version 2: Search and comparison
+
+- Search recognizes initials (CTPL), missing spaces (ChandikaTextiles), and conservative phonetic variants (Kavria Trading). Exact CIN and name matching still take precedence; approximate matches are identified as such.
+- Autocomplete displays up to six ranked company suggestions with state and CIN to distinguish duplicate names. Arrow keys move selection, Enter chooses the specific CIN, Escape dismisses suggestions.
+- Select two or three companies from any results page to compare all registration fields. The comparison modal highlights differences and can hide identical fields.
+- Literal match highlighting, removable state/status chips, and optional sorting by name, incorporation date or paid-up capital improve discovery.
+- Search caches word-match calculations for up to 256 query tokens. All 16 unit tests cover the original functionality and the new matching strategies.
+
+Comparison selections persist while searching during the current page session, not after a browser reload. Phonetic matching uses a limited heuristic, not language-specific pronunciation dictionaries.

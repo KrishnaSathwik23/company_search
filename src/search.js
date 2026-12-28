@@ -8,6 +8,13 @@ export function normalize(value) {
     .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ')
 }
 const coreName = name => name.replace(/\s+(?:private\s+limited|limited|llp)$/, '')
+const compactName = name => name.replace(/\s+/g, '')
+const initials = name => name.split(' ').map(word=>word[0]).join('')
+// Conservative phonetic key for spelling variants such as Kaveria/Kaveriya.
+// Only used as a fallback for longer words; edit distance limits collisions.
+const phonetic = word => word.replace(/ph/g,'f').replace(/ck/g,'k').replace(/qu/g,'k')
+  .replace(/c(?=[iey])/g,'s').replace(/c/g,'k').replace(/w/g,'v')
+  .replace(/y(?=[aeiou])/g,'').replace(/[aeiou]/g,'').replace(/(.)\1+/g,'$1')
 const compactNumber = value => String(value).toUpperCase().replace(/[\s-]/g, '')
 const isNumber = value => /^[A-Z0-9]{4,}$/.test(value) && /\d{4}/.test(value)
 const alphabetic = (a,b) => a.name.localeCompare(b.name,'en') || a.company_number.localeCompare(b.company_number)
@@ -32,7 +39,9 @@ export function createSearchEngine(companies) {
   const words = [...new Set(names.flatMap(entry=>entry.normalized.split(' ')))]
   const fuse = new Fuse(words,{includeScore:true,threshold:0.42,ignoreLocation:true,minMatchCharLength:2})
   const sorted = [...companies].sort(alphabetic)
+  const cache = new Map()
   function wordMatches(token) {
+    if(cache.has(token)) return cache.get(token)
     const matches = new Map()
     for (const word of words) {
       if(word===token) matches.set(word,0)
@@ -50,6 +59,13 @@ export function createSearchEngine(companies) {
         matches.set(word,Math.min(matches.get(word)??1,0.27))
       }
     }
+    if(token.length>=5 && phonetic(token).length>=3) {
+      for(const word of words) if(word.length>=5 && phonetic(word)===phonetic(token) && Math.abs(word.length-token.length)<=2 && distance(token,word)<=2) {
+        matches.set(word,Math.min(matches.get(word)??1,0.42))
+      }
+    }
+    if(cache.size>=256) cache.clear()
+    cache.set(token,matches)
     return matches
   }
   return function search(raw = '', state = '', status = '') {
@@ -69,6 +85,8 @@ export function createSearchEngine(companies) {
         return score===null?[]:[{company,match:{field:'company_number',kind:score===2?'fuzzy':score===1?'partial':'exact'},score}]
       }).sort((a,b)=>a.score-b.score||alphabetic(a.company,b.company))
     }
+    const compact=compactName(norm)
+    const acronymCandidate=compact.length>=2&&compact.length<=7&&/^[a-z]+$/.test(compact)
     const tokens=norm.split(' ')
     const tokenMatches=tokens.map(wordMatches)
     const best=new Map()
@@ -78,18 +96,23 @@ export function createSearchEngine(companies) {
       let score,kind
       if(normalized===norm){score=0;kind='exact'}
       else if(core===norm){score=1;kind='exact'}
+      else if(compact.length>=5&&compactName(normalized)===compact){score=1.1;kind='spacing'}
+      else if(compact.length>=5&&compactName(core)===compact){score=1.2;kind='spacing'}
+      else if(acronymCandidate&&(initials(normalized)===compact||initials(core)===compact)){score=3.2;kind='acronym'}
       else if(normalized.startsWith(norm+' ')){score=2;kind='partial'}
       else if(normalized.includes(norm)){score=3;kind='partial'}
+      else if(compact.length>=6&&compactName(core).startsWith(compact)){score=3.4;kind='spacing'}
       else {
         const nameWords=normalized.split(' ')
         const costs=tokenMatches.map(matches=>Math.min(...nameWords.map(word=>matches.get(word)??Infinity)))
         if(costs.some(cost=>!Number.isFinite(cost))) continue
         const fuzzy=costs.some(cost=>cost>=0.24)
+        const phoneticMatch=costs.some(cost=>cost>=0.42)
         // Prefer a closer name length over near-twins with extra words.
         const queryCoreCount=coreName(norm).split(' ').length
         const extraWords=Math.abs(core.split(' ').length-queryCoreCount)
         score=(fuzzy?5:4)+costs.reduce((sum,cost)=>sum+cost,0)/costs.length+Math.min(extraWords,8)*0.035
-        kind=fuzzy?'fuzzy':'partial'
+        kind=phoneticMatch?'phonetic':fuzzy?'fuzzy':'partial'
       }
       // A former-name exact match should beat a current-name fuzzy match.
       if(field==='old_name') score+=0.15

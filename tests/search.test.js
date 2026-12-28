@@ -73,3 +73,30 @@ test('nonsense, punctuation-only and long inputs do not yield false matches',()=
 test('bad CSV is rejected instead of silently showing an empty directory',()=>{
  assert.throws(()=>parseCompanies('wrong,columns\nhello,world'))
 })
+test('initials and dotted initials find exact company acronyms',()=>{
+ for(const query of ['CTPL','C.T.P.L.']){
+  const r=search(query)
+  assert.equal(r[0].company.name,'Chandika Textiles Private Limited')
+  assert.equal(r[0].match.kind,'acronym')
+  assert.ok(r.some(x=>x.company===first))
+ }
+})
+test('missing spaces match both current and former names',()=>{
+ const r=search('ChandikaTextiles')
+ assert.equal(r[0].match.kind,'spacing')
+ assert.equal(r[0].company.name,'Chandika Textiles Private Limited')
+ assert.equal(search('EverlineFoods')[0].company.name,'Quillon Agro India Private Limited')
+ assert.equal(search('KaveriyaTradingIndia')[0].company.name,'Kaveriya Trading India Private Limited')
+})
+test('phonetic fallback tolerates two related spelling edits without replacing exact matching',()=>{
+ const r=search('Kavria Trading')
+ assert.equal(r[0].company.name,'Kaveriya Trading Private Limited')
+ assert.equal(r[0].match.kind,'phonetic')
+ assert.equal(search('Kaveriya Trading')[0].match.kind,'exact')
+ assert.equal(search('zzzzzzzz').length,0)
+})
+test('new matching strategies honor both filters',()=>{
+ const r=search('CTPL','Uttar Pradesh','Strike Off')
+ assert.equal(r.length,1)
+ assert.equal(r[0].company,first)
+})
