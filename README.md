@@ -1,0 +1,58 @@
+# FileSure Company Search
+
+A responsive client-side directory for the 600 fictional records supplied with the FileSure take-home assignment. No backend, login, API key or database is required.
+
+## Run locally
+Requires Node.js 20+ and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed in the terminal. To build and preview:
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+## Architecture
+- **React + Vite:** state, UI, static production build.
+- **Papa Parse:** reads the original CSV from `public/companies.csv` and validates the seven columns.
+- **Search engine (`src/search.js`):** creates an index of normalized words from each current and former name. Fuse.js provides candidate fuzzy word matches; an edit-distance check makes matching stricter and supports adjacent letter swaps. Exact full name and core name outrank substring, token and typo matches. Shorter query words use prefix matching; unrelated words must all fail or match the same indexed name.
+- **CIN path:** case and whitespace-insensitive exact company number takes precedence and returns only its own record. Partial matches and one-edit near matches are available when no exact number exists. A number match is never presented as verified if it is fuzzy.
+- **Filters:** state and status combine with AND and are derived from the CSV. Duplicate names remain distinct by unique company number.
+- **Display:** 12 records per page, responsive cards, all supplied fields. Date and capital are formatted for readability. Search is limited to 160 trimmed characters; blank input browses the entire directory. Results are never silently truncated.
+- **Trade-offs:** 600 small records fit easily in browser memory. Avoided server/database complexity; for a much larger directory, move indexing and pagination to the server. The fuzzy matching uses heuristics, not a guarantee of every possible typo.
+
+## Examples
+| Input | Expected |
+| --- | --- |
+| Chandika Textiles | Five near-twins, distinct CINs and details |
+| Chandika Txtiles | Similar results, closest core name first |
+| Chandkia Textiles | Adjacent letter swap |
+| Everline Foods | Quillon Agro India Private Limited via its former name |
+| Everlne Foods | Former-name typo |
+| U63241UP2023PTC100000 | Exactly one record |
+| U63241UP2023PTC100001 | Similar company number |
+| zzzzzzzz | Helpful empty state |
+| Blank | All 600 records, alphabetically |
+| 161+ characters | Request to shorten search |
+
+## Tests
+`npm test` runs 12 Node tests, including checks of all 600 exact CINs and all current full names, every populated former name, filters, near twins, typos and invalid input.
+
+Optional browser checks: install Chromium with `npx playwright install chromium`, start `npm run preview -- --host 127.0.0.1 --port 4173` in one terminal, then in another run `node tests/browser.mjs`. Optionally set CHROMIUM_PATH if using a system browser. Browser checks are provided but could not be completed in the development shell because its Chromium binary was missing. Screenshots go to the parent directory.
+
+## Deploy to Vercel
+1. Create a public GitHub repository, upload/push the project contents including the original CSV and lockfile.
+2. Import it into Vercel as a Vite project.
+3. Build command: `npm run build`; output directory: `dist`; install command: `npm ci`.
+4. Deploy and test the public URL in a signed-out browser. No environment variables needed.
+
+## Before submission
+- Export each actual AI chat as unedited Markdown into `ai-chats/`. Add the share links as requested.
+- Check the deployed URL and public GitHub repository.
+- Record the screen + camera walkthrough in your own words (about 5 minutes; maximum 10).
+- Submit the live link, repository, AI chats and video using the assignment form.
