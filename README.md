@@ -41,7 +41,7 @@ npm run preview
 | 161+ characters | Request to shorten search |
 
 ## Tests
-`npm test` runs 16 Node tests, including checks of all 600 exact CINs and all current full names, every populated former name, filters, near twins, typos and invalid input.
+`npm test` runs automated Node tests, including checks of all 600 exact CINs and all current full names, every populated former name, filters, near twins, typos and invalid input.
 
 Optional browser checks: install Chromium with `npx playwright install chromium`, start `npm run preview -- --host 127.0.0.1 --port 4173` in one terminal, then in another run `node tests/browser.mjs`. Optionally set CHROMIUM_PATH if using a system browser. Browser checks are provided but could not be completed in the development shell because its Chromium binary was missing. Screenshots go to the parent directory.
 
@@ -63,6 +63,15 @@ Optional browser checks: install Chromium with `npx playwright install chromium`
 - Autocomplete displays up to six ranked company suggestions with state and CIN to distinguish duplicate names. Arrow keys move selection, Enter chooses the specific CIN, Escape dismisses suggestions.
 - Select two or three companies from any results page to compare all registration fields. The comparison modal highlights differences and can hide identical fields.
 - Literal match highlighting, removable state/status chips, and optional sorting by name, incorporation date or paid-up capital improve discovery.
-- Search caches word-match calculations for up to 256 query tokens. All 16 unit tests cover the original functionality and the new matching strategies.
+- Search caches word-match calculations for up to 256 query tokens. Unit tests cover the original functionality and the new matching strategies.
 
-Comparison selections persist while searching during the current page session, not after a browser reload. Phonetic matching uses a limited heuristic, not language-specific pronunciation dictionaries.
+Comparison selections persist across searches and page reloads in the same browser. Phonetic matching uses a limited heuristic, not language-specific pronunciation dictionaries.
+
+
+## Version 3: Shareable searches and company links
+
+- Query, state, status, sort and pagination are encoded as URL parameters (default values are omitted). Browser Back/Forward and refresh restore the view. Typing groups consecutive edits in one history entry.
+- Company detail links use `?company=<CIN>` on the root page. This works directly on static hosts without SPA rewrites, and the detail view includes a canonical copyable link. Search context is preserved when opening a result.
+- Comparison selections and six recent searches are saved in local browser storage; no backend or cross-device synchronization is required. Recent queries are recorded after a short typing pause or on explicit selection/submission.
+- Filter counts reflect current search results and the other active facet. Counts are computed before pagination and sorting. A blank search uses alphabetical ordering under the Name A–Z label.
+- Copy feedback clears after 2.5 seconds. The header no longer contains the sample-data indicator; the footer retains the fictional-data disclosure.
